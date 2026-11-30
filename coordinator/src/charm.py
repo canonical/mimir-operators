@@ -12,7 +12,6 @@ https://discourse.charmhub.io/t/4208
 
 import hashlib
 import logging
-import re
 import socket
 from typing import Any, Dict, List, Optional, Union, cast
 from urllib.parse import urlparse
@@ -41,7 +40,10 @@ from charms.mimir_coordinator_k8s.v0.prometheus_api import PrometheusApiProvider
 from charms.prometheus_k8s.v1.prometheus_remote_write import PrometheusRemoteWriteProvider
 from charms.traefik_k8s.v2.ingress import IngressPerAppReadyEvent, IngressPerAppRequirer
 from coordinated_workers.coordinator import Coordinator
-from coordinated_workers.helpers import NON_RECONCILABLE_EVENTS
+from coordinated_workers.helpers import (
+    NON_RECONCILABLE_EVENTS,
+    VALID_CLIENT_MAX_BODY_SIZE_REGEX,
+)
 from coordinated_workers.telemetry_correlation import TelemetryCorrelation
 from coordinated_workers.worker_telemetry import WorkerTelemetryProxyConfig
 from cosl import (
@@ -71,11 +73,6 @@ NGINX_PORT = NginxHelper.port
 
 # Alertmanager's HTTP API port (alertmanager-k8s _ports.api = 9093). Alerts are POSTed here.
 ALERTMANAGER_API_PORT = 9093
-
-# Valid values for the `client_max_body_size` nginx directive: a size with an explicit
-# unit suffix (k/K/m/M/g/G) or "0" to disable the limit. Bare numbers are rejected on
-# purpose: nginx interprets them as bytes, which is never what the operator intended.
-VALID_CLIENT_MAX_BODY_SIZE_REGEX = re.compile(r"^(?:0|\d+[kKmMgG])$")
 
 
 def _truncate_label_value(value: str, max_length: int = 63) -> str:
