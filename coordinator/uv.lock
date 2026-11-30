@@ -218,15 +218,15 @@ wheels = [
 
 [[package]]
 name = "charmlibs-nginx-k8s"
-version = "1.0.1"
+version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "crossplane" },
     { name = "ops" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8b/64/4712bd0fbeda002361ef7b5e74bbf695004a29d6f3957d436ab06648b15f/charmlibs_nginx_k8s-1.0.1.tar.gz", hash = "sha256:9dcfeb52b9dbee77d66ab90ee86117d7494889325a2961fc7c55109b3d8dbbe9", size = 38679, upload-time = "2026-06-22T15:23:12.623Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a8/ad/97c8adf3c5233ea70cf39827ca06d5e38610f60312af194109565c972c40/charmlibs_nginx_k8s-1.1.0.tar.gz", hash = "sha256:4c84782a391dde1e2887c85b5a7c994030e83c3bdab76f32553a4440a6bba0d2", size = 39563, upload-time = "2026-11-26T18:46:27.24Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bc/1c/ef9ff46a5cb167ec917a86cfbdcb7bc2a98a8a767efa672bc30920b78dc6/charmlibs_nginx_k8s-1.0.1-py3-none-any.whl", hash = "sha256:8e5246e26aaa6ac749f8cd82db5a1dd30535612961afc7597c75933122c02638", size = 18177, upload-time = "2026-06-22T15:23:11.52Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/f1/d4d842f100a4bc51ccd0a8c33f9cb94f2698ccac26a94c0ec6af01fc3210/charmlibs_nginx_k8s-1.1.0-py3-none-any.whl", hash = "sha256:81da9d66ecd8becfe0b54fbae71206765077e1a1883f8365db20af3769d82070", size = 18338, upload-time = "2026-11-26T18:46:26.035Z" },
 ]
 
 [[package]]
@@ -320,7 +320,7 @@ wheels = [
 
 [[package]]
 name = "coordinated-workers"
-version = "5.0.1"
+version = "5.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "canonical-service-mesh" },
@@ -335,9 +335,9 @@ dependencies = [
     { name = "ops", extra = ["tracing"] },
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/55/87/58c0fc222977e5f02298abce6eb5d3d1154b3e279ed400f520fe29bfe838/coordinated_workers-5.0.1.tar.gz", hash = "sha256:b79e82af00ac7cf8c0929d434b311dbbf6612e6f49c0b886258a30c453135a88", size = 411352, upload-time = "2026-10-30T15:36:31.369Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d1/76/e7da7ad1d47b3df73c2f969e5b12a99979ce98c1e0ac1277e23db6531978/coordinated_workers-5.1.0.tar.gz", hash = "sha256:57adf69a3dfab239d2b4d6bce36e8fb342d64b9c23c2ffc64bb4465dbe1a17fd", size = 411576, upload-time = "2026-11-27T20:30:44.156Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/37/a9/70f0470a87382f0afd84e95f9462f232de14f363e84139cc549d8e9f39c2/coordinated_workers-5.0.1-py3-none-any.whl", hash = "sha256:bc2713998d731f7f39f00cbf35989aa3e5fbc7165dfa14d72eafee3b0c41ef3a", size = 47533, upload-time = "2026-10-30T15:36:29.699Z" },
+    { url = "https://files.pythonhosted.org/packages/08/ab/a20e7cb5f0baca6579863c87d736b94e78c248ce7007f39753975edd08ae/coordinated_workers-5.1.0-py3-none-any.whl", hash = "sha256:58c209e427c649f80fdfdfe9c0f8032c4b21a0b2428a19c463d725de9b90d7c8", size = 47552, upload-time = "2026-11-27T20:30:42.806Z" },
 ]
 
 [[package]]
@@ -868,6 +868,7 @@ version = "0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "charmed-service-mesh-helpers" },
+    { name = "charmlibs-nginx-k8s" },
     { name = "coordinated-workers" },
     { name = "cosl" },
     { name = "lightkube-extensions" },
@@ -896,8 +897,9 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "charmed-service-mesh-helpers", specifier = ">=0.2.0" },
+    { name = "charmlibs-nginx-k8s", specifier = ">=1.1.0" },
     { name = "codespell", marker = "extra == 'dev'" },
-    { name = "coordinated-workers", specifier = ">=5" },
+    { name = "coordinated-workers", specifier = ">=5.1.0" },
     { name = "cosl" },
     { name = "coverage", extras = ["toml"], marker = "extra == 'dev'" },
     { name = "deepdiff", marker = "extra == 'dev'" },

@@ -12,6 +12,7 @@ https://discourse.charmhub.io/t/4208
 
 import hashlib
 import logging
+import re
 import socket
 from typing import Any, Dict, List, Optional, Union, cast
 from urllib.parse import urlparse
@@ -70,6 +71,11 @@ NGINX_PORT = NginxHelper.port
 
 # Alertmanager's HTTP API port (alertmanager-k8s _ports.api = 9093). Alerts are POSTed here.
 ALERTMANAGER_API_PORT = 9093
+
+# Valid values for the `client_max_body_size` nginx directive: a size with an explicit
+# unit suffix (k/K/m/M/g/G) or "0" to disable the limit. Bare numbers are rejected on
+# purpose: nginx interprets them as bytes, which is never what the operator intended.
+VALID_CLIENT_MAX_BODY_SIZE_REGEX = re.compile(r"^(?:0|\d+[kKmMgG])$")
 
 
 def _truncate_label_value(value: str, max_length: int = 63) -> str:
@@ -137,6 +143,7 @@ class MimirCoordinatorK8SOperatorCharm(ops.CharmBase):
                 server_ports_to_locations=self._nginx_helper.server_ports_to_locations(),
                 enable_health_check=True,
                 enable_status_page=True,
+                client_max_body_size=self._client_max_body_size,
             ),
             workers_config=MimirConfig(
                 topology=JujuTopology.from_charm(self),
@@ -236,6 +243,14 @@ class MimirCoordinatorK8SOperatorCharm(ops.CharmBase):
     def hostname(self) -> str:
         """Unit's hostname."""
         return socket.getfqdn()
+
+    @property
+    def _client_max_body_size(self) -> str:
+        """Return the configured client_max_body_size, falling back to nginx's default if invalid."""
+        client_max_body_size = cast(str, self.config.get("client_max_body_size", "1m"))
+        if VALID_CLIENT_MAX_BODY_SIZE_REGEX.match(client_max_body_size):
+            return client_max_body_size
+        return "1m"
 
     @property
     def internal_url(self) -> str:
@@ -615,6 +630,15 @@ class MimirCoordinatorK8SOperatorCharm(ops.CharmBase):
         if not is_valid_timespec(self.retention_period):
             logger.info(f"Suspending data deletion due to invalid option set in config: {self.retention_period}. To resume data deletion, please reset value to a valid option.")
             event.add_status(BlockedStatus(f"Invalid config option (see debug-log): retention_period={self.retention_period}"))
+        if not VALID_CLIENT_MAX_BODY_SIZE_REGEX.match(
+            client_max_body_size := cast(str, self.config.get("client_max_body_size", "1m"))
+        ):
+            logger.error("Invalid client_max_body_size: %s", client_max_body_size)
+            event.add_status(
+                BlockedStatus(
+                    f"Invalid config option (see debug-log): client_max_body_size={client_max_body_size}"
+                )
+            )
         if not is_valid_timespec(self.out_of_order_time_window):
             logger.info(f"Suspending out-of-order ingestion due to invalid option set in config: {self.out_of_order_time_window}. To resume out-of-order ingestion, please reset value to a valid option.")
             event.add_status(BlockedStatus(f"Invalid config option (see debug-log): out_of_order_time_window={self.out_of_order_time_window}"))
