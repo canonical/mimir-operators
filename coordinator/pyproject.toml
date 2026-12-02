@@ -6,7 +6,8 @@ version = "0.0"
 requires-python = "~=3.14.0"
 
 dependencies = [
-  "coordinated-workers>=5",
+  "coordinated-workers>=5.2.0",
+  "charmlibs-nginx-k8s>=1.1.0",
   "charmed-service-mesh-helpers>=0.2.0",
   "lightkube-extensions",
 ]
@@ -89,3 +90,5 @@ pythonPlatform = "Linux"
 [tool.codespell]
 skip = ".git,.tox,build,venv*"
 ignore-words-list = "assertIn,aNULL"
+
+[tool.uv.sources]

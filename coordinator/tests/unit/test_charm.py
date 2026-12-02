@@ -232,3 +232,71 @@ def test_alerts_hash_not_written_on_mimirtool_failure(
     # THEN the hash file is absent so the next hook run retries the sync
     nginx_fs = state_out.get_container("nginx").get_filesystem(context)
     assert not (nginx_fs / ALERTS_HASH_PATH.lstrip("/")).exists()
+
+
+@pytest.mark.parametrize(
+    "client_max_body_size",
+    ["1m", "512k", "10m", "1g", "0"],
+)
+def test_client_max_body_size_config(
+    context,
+    s3,
+    all_worker,
+    nginx_container,
+    nginx_prometheus_exporter_container,
+    client_max_body_size,
+):
+    """Ensure a valid client_max_body_size is forwarded to the nginx configuration."""
+    # GIVEN a coordinator charm related to s3 and a worker, with client_max_body_size set
+    state_in = State(
+        relations=[s3, all_worker],
+        containers=[nginx_container, nginx_prometheus_exporter_container],
+        leader=True,
+        config={"client_max_body_size": client_max_body_size},
+    )
+
+    # WHEN the charm is deployed and reconciles
+    with context(context.on.relation_joined(all_worker), state_in) as mgr:
+        mgr.run()
+        # THEN the charm's nginx config carries the configured value
+        assert (
+            mgr.charm.coordinator._charm_nginx_config._client_max_body_size == client_max_body_size
+        )
+        # AND the coordinator's nginx config rebuild preserves it
+        assert (
+            mgr.charm.coordinator._build_nginx_config()._client_max_body_size
+            == client_max_body_size
+        )
+
+
+@pytest.mark.parametrize(
+    "client_max_body_size",
+    ["100", "10MB", "m", "1 m"],
+)
+def test_invalid_client_max_body_size_blocks_unit(
+    context,
+    s3,
+    all_worker,
+    nginx_container,
+    nginx_prometheus_exporter_container,
+    client_max_body_size,
+):
+    """Ensure an invalid client_max_body_size blocks the unit and falls back to nginx's default."""
+    # GIVEN a coordinator charm related to s3 and a worker, with an invalid client_max_body_size
+    state_in = State(
+        relations=[s3, all_worker],
+        containers=[nginx_container, nginx_prometheus_exporter_container],
+        leader=True,
+        config={"client_max_body_size": client_max_body_size},
+    )
+
+    # WHEN the charm is deployed and reconciles
+    with context(context.on.relation_joined(all_worker), state_in) as mgr:
+        state_out = mgr.run()
+        # THEN the nginx config falls back to nginx's default
+        assert mgr.charm.coordinator._charm_nginx_config._client_max_body_size == "1m"
+
+    # AND the unit is blocked with an actionable message
+    status = state_out.unit_status
+    assert isinstance(status, BlockedStatus)
+    assert "client_max_body_size" in status.message
