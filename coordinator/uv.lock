@@ -320,8 +320,8 @@ wheels = [
 
 [[package]]
 name = "coordinated-workers"
-version = "5.2.0"
-source = { git = "https://github.com/canonical/cos-coordinated-workers.git?branch=fix%2Fstrip-default-s3-port#4c3a644e2acf9d328d20e269061fa79ed5a15259" }
+version = "5.2.1"
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "canonical-service-mesh" },
     { name = "charmed-service-mesh-helpers" },
@@ -334,6 +334,10 @@ dependencies = [
     { name = "lightkube-extensions" },
     { name = "ops", extra = ["tracing"] },
     { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/26/e3/5dabcb024d918c515b7f9bff19551ceb9cf9f25254e1f6ce7578f28da050/coordinated_workers-5.2.1.tar.gz", hash = "sha256:35ef0bc265cbc8175d8c9e50cb239c5a4536ecc6c0700c06f751481c07f97727", size = 412831, upload-time = "2026-12-03T20:44:32.391Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d1/b7/1828f851857043c1c1f3efa47d241c67b35f5bbd2587d29c8db5ca8abbea/coordinated_workers-5.2.1-py3-none-any.whl", hash = "sha256:0ae1d636a644b0e678742d3a080ad59eb77c4c07fd3f2cac911ca735063ab5c8", size = 48151, upload-time = "2026-12-03T20:44:31.201Z" },
 ]
 
 [[package]]
@@ -864,7 +868,6 @@ version = "0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "charmed-service-mesh-helpers" },
-    { name = "charmlibs-nginx-k8s" },
     { name = "coordinated-workers" },
     { name = "cosl" },
     { name = "lightkube-extensions" },
@@ -893,9 +896,8 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "charmed-service-mesh-helpers", specifier = ">=0.2.0" },
-    { name = "charmlibs-nginx-k8s", specifier = ">=1.1.0" },
     { name = "codespell", marker = "extra == 'dev'" },
-    { name = "coordinated-workers", git = "https://github.com/canonical/cos-coordinated-workers.git?branch=fix%2Fstrip-default-s3-port" },
+    { name = "coordinated-workers", specifier = ">=5" },
     { name = "cosl" },
     { name = "coverage", extras = ["toml"], marker = "extra == 'dev'" },
     { name = "deepdiff", marker = "extra == 'dev'" },
