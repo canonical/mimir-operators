@@ -95,3 +95,4 @@ skip = ".git,.tox,build,venv*"
 ignore-words-list = "assertIn,aNULL"
 
 [tool.uv.sources]
+coordinated-workers = { git = "https://github.com/canonical/cos-coordinated-workers.git", branch = "fix/strip-default-s3-port" }
