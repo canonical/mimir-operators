@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = "==3.14.*"
 
 [[package]]
@@ -299,7 +299,7 @@ wheels = [
 
 [[package]]
 name = "coordinated-workers"
-version = "5.2.0"
+version = "5.2.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "canonical-service-mesh" },
@@ -314,9 +314,9 @@ dependencies = [
     { name = "ops", extra = ["tracing"] },
     { name = "pydantic" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/e8/f6/ea49fcbb762b0f4b226dab339ce3c90afb7700a27031c78b90f38e30115d/coordinated_workers-5.2.0.tar.gz", hash = "sha256:deff6edb24db5482c78449cdb449ce7ab2eddd18f76abd2f4dac2ec3f00c35d8", size = 412106, upload-time = "2026-11-30T20:40:20.46Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/26/e3/5dabcb024d918c515b7f9bff19551ceb9cf9f25254e1f6ce7578f28da050/coordinated_workers-5.2.1.tar.gz", hash = "sha256:35ef0bc265cbc8175d8c9e50cb239c5a4536ecc6c0700c06f751481c07f97727", size = 412831, upload-time = "2026-12-03T20:44:32.391Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/04/e5/ed313bcc30bb09cf8179b5809783101555005eaef39c76caaa1d0840e195/coordinated_workers-5.2.0-py3-none-any.whl", hash = "sha256:50907af663bc04fe21ac24727d430e2f7bd4ae0b3a5c536933e4ed30753f2f63", size = 47783, upload-time = "2026-11-30T20:40:19.342Z" },
+    { url = "https://files.pythonhosted.org/packages/d1/b7/1828f851857043c1c1f3efa47d241c67b35f5bbd2587d29c8db5ca8abbea/coordinated_workers-5.2.1-py3-none-any.whl", hash = "sha256:0ae1d636a644b0e678742d3a080ad59eb77c4c07fd3f2cac911ca735063ab5c8", size = 48151, upload-time = "2026-12-03T20:44:31.201Z" },
 ]
 
 [[package]]
