@@ -10,7 +10,7 @@ This is a Terraform module facilitating the deployment of Mimir solution, using 
 
 | Name | Version |
 | ---- | ------- |
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.5 |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9 |
 | <a name="requirement_juju"></a> [juju](#requirement\_juju) | >= 1.0 |
 
 ## Providers
@@ -130,6 +130,8 @@ module "mimir" {
 
 ### External storage backend (no S3 integrator)
 
+See the [storage smoke tests](examples/storage/README.md) for MicroCeph, in-model SeaweedFS, and a same-controller SeaweedFS offer.
+
 When using an external storage backend (e.g. SeaweedFS), omit the `s3_*` variables. The module will not deploy the S3 integrator, and you are responsible for integrating your storage with the coordinator's `s3` endpoint:
 
 ```hcl
@@ -151,7 +153,7 @@ resource "juju_integration" "seaweedfs_mimir" {
 
   application {
     name     = module.seaweedfs.app_name
-    endpoint = module.seaweedfs.provides.s3
+    endpoint = module.seaweedfs.endpoints.s3_credentials
   }
 
   application {
