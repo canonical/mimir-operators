@@ -12,63 +12,34 @@ module "mimir_coordinator" {
   units              = var.coordinator_units
 }
 
-module "mimir_backend" {
-  source     = "../worker/terraform"
-  depends_on = [module.mimir_coordinator]
-
-  app_name    = var.backend_name
-  base        = var.base
-  channel     = var.channel
-  constraints = var.anti_affinity ? "arch=amd64 tags=anti-pod.app.kubernetes.io/name=${var.backend_name},anti-pod.topology-key=kubernetes.io/hostname" : var.worker_constraints
-  config = merge({
-    role-backend = true
-  }, var.backend_config)
-  model_uuid         = var.model_uuid
-  resources          = var.worker_resources
-  revision           = var.worker_revision
-  storage_directives = var.backend_worker_storage_directives
-  units              = var.backend_units
+locals {
+  workers = { for k, v in var.workers : k => merge(v, {
+    app_name = coalesce(v.app_name, "mimir-${k}")
+  }) }
+  deploy_s3 = var.s3_endpoint != null
 }
 
-module "mimir_read" {
+module "mimir_worker" {
+  for_each   = local.workers
   source     = "../worker/terraform"
   depends_on = [module.mimir_coordinator]
 
-  app_name = var.read_name
-  base     = var.base
-  channel  = var.channel
-  config = merge({
-    role-read = true
-  }, var.read_config)
-  constraints        = var.anti_affinity ? "arch=amd64 tags=anti-pod.app.kubernetes.io/name=${var.read_name},anti-pod.topology-key=kubernetes.io/hostname" : var.worker_constraints
+  app_name           = each.value.app_name
+  base               = var.base
+  channel            = var.channel
+  config             = merge({ "role-${each.key}" = "true" }, each.value.config)
+  constraints        = var.anti_affinity ? "arch=amd64 tags=anti-pod.app.kubernetes.io/name=${each.value.app_name},anti-pod.topology-key=kubernetes.io/hostname" : each.value.constraints
   model_uuid         = var.model_uuid
   resources          = var.worker_resources
   revision           = var.worker_revision
-  storage_directives = var.read_worker_storage_directives
-  units              = var.read_units
-}
-
-module "mimir_write" {
-  source     = "../worker/terraform"
-  depends_on = [module.mimir_coordinator]
-
-  app_name = var.write_name
-  base     = var.base
-  channel  = var.channel
-  config = merge({
-    role-write = true
-  }, var.write_config)
-  constraints        = var.anti_affinity ? "arch=amd64 tags=anti-pod.app.kubernetes.io/name=${var.write_name},anti-pod.topology-key=kubernetes.io/hostname" : var.worker_constraints
-  model_uuid         = var.model_uuid
-  resources          = var.worker_resources
-  revision           = var.worker_revision
-  storage_directives = var.write_worker_storage_directives
-  units              = var.write_units
+  storage_directives = each.value.storage_directives
+  units              = each.value.units
 }
 
 # -------------- # S3-integrator --------------
 
 resource "juju_secret" "mimir_s3_credentials_secret" {
+  count      = local.deploy_s3 ? 1 : 0
   model_uuid = var.model_uuid
   name       = "mimir_s3_credentials"
   value = {
@@ -79,18 +50,20 @@ resource "juju_secret" "mimir_s3_credentials_secret" {
 }
 
 resource "juju_access_secret" "mimir_s3_secret_access" {
+  count      = local.deploy_s3 ? 1 : 0
   model_uuid = var.model_uuid
   applications = [
-    juju_application.s3_integrator.name
+    juju_application.s3_integrator[0].name
   ]
-  secret_id = juju_secret.mimir_s3_credentials_secret.secret_id
+  secret_id = juju_secret.mimir_s3_credentials_secret[0].secret_id
 }
 
 resource "juju_application" "s3_integrator" {
+  count = local.deploy_s3 ? 1 : 0
   config = merge({
     endpoint    = var.s3_endpoint
     bucket      = var.s3_bucket
-    credentials = "secret:${juju_secret.mimir_s3_credentials_secret.secret_id}"
+    credentials = "secret:${juju_secret.mimir_s3_credentials_secret[0].secret_id}"
   }, var.s3_integrator_config)
   constraints        = var.s3_integrator_constraints
   model_uuid         = var.model_uuid
@@ -110,9 +83,10 @@ resource "juju_application" "s3_integrator" {
 # -------------- # Integrations --------------
 
 resource "juju_integration" "coordinator_to_s3_integrator" {
+  count      = local.deploy_s3 ? 1 : 0
   model_uuid = var.model_uuid
   application {
-    name     = juju_application.s3_integrator.name
+    name     = juju_application.s3_integrator[0].name
     endpoint = "s3-credentials"
   }
 
@@ -122,7 +96,8 @@ resource "juju_integration" "coordinator_to_s3_integrator" {
   }
 }
 
-resource "juju_integration" "coordinator_to_read" {
+resource "juju_integration" "coordinator_to_worker" {
+  for_each   = local.workers
   model_uuid = var.model_uuid
 
   application {
@@ -131,35 +106,7 @@ resource "juju_integration" "coordinator_to_read" {
   }
 
   application {
-    name     = module.mimir_read.app_name
-    endpoint = module.mimir_read.requires.mimir_cluster
-  }
-}
-
-resource "juju_integration" "coordinator_to_write" {
-  model_uuid = var.model_uuid
-
-  application {
-    name     = module.mimir_coordinator.app_name
-    endpoint = module.mimir_coordinator.provides.mimir_cluster
-  }
-
-  application {
-    name     = module.mimir_write.app_name
-    endpoint = module.mimir_write.requires.mimir_cluster
-  }
-}
-
-resource "juju_integration" "coordinator_to_backend" {
-  model_uuid = var.model_uuid
-
-  application {
-    name     = module.mimir_coordinator.app_name
-    endpoint = module.mimir_coordinator.provides.mimir_cluster
-  }
-
-  application {
-    name     = module.mimir_backend.app_name
-    endpoint = module.mimir_backend.requires.mimir_cluster
+    name     = module.mimir_worker[each.key].app_name
+    endpoint = module.mimir_worker[each.key].requires.mimir_cluster
   }
 }
