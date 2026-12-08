@@ -22,7 +22,6 @@ jobs:
       - run: terraform -chdir=terraform init -backend=false
       - run: terraform -chdir=terraform validate
       - run: terraform -chdir=terraform test
-      - run: python3 terraform/tests/check_worker_plans.py
 
   pull-request:
     strategy:

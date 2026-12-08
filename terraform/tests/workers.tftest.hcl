@@ -71,10 +71,24 @@ run "custom_units" {
     }
   }
 
-  # tests/check_worker_plans.py checks the planned units on the child resources.
   assert {
     condition     = length(module.mimir_worker) == 3
     error_message = "Expected all three distributed workers."
+  }
+
+  assert {
+    condition     = module.mimir_worker["backend"].units == 3
+    error_message = "Expected backend worker planned with 3 units"
+  }
+
+  assert {
+    condition     = module.mimir_worker["read"].units == 2
+    error_message = "Expected read worker planned with 2 units"
+  }
+
+  assert {
+    condition     = module.mimir_worker["write"].units == 5
+    error_message = "Expected write worker planned with 5 units"
   }
 }
 
