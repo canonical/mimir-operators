@@ -71,19 +71,10 @@ run "custom_units" {
     }
   }
 
+  # tests/check_worker_plans.py checks the planned units on the child resources.
   assert {
-    condition     = module.mimir_worker["backend"].app_name == "mimir-backend"
-    error_message = "Expected backend worker app_name to be mimir-backend"
-  }
-
-  assert {
-    condition     = module.mimir_worker["read"].app_name == "mimir-read"
-    error_message = "Expected read worker app_name to be mimir-read"
-  }
-
-  assert {
-    condition     = module.mimir_worker["write"].app_name == "mimir-write"
-    error_message = "Expected write worker app_name to be mimir-write"
+    condition     = length(module.mimir_worker) == 3
+    error_message = "Expected all three distributed workers."
   }
 }
 
@@ -111,25 +102,46 @@ run "custom_app_name" {
   }
 }
 
-# --- subset of workers (only read and write) ---
+# --- zero units keeps the application and integration in the plan ---
 
-run "subset_workers" {
+run "zero_distributed_worker" {
   command = plan
 
   variables {
     workers = {
-      read  = { units = 2 }
-      write = { units = 2 }
+      backend = { units = 0 }
+      read    = { units = 2 }
+      write   = { units = 1 }
     }
   }
 
   assert {
-    condition     = length(module.mimir_worker) == 2
-    error_message = "Expected 2 worker modules"
+    condition     = length(module.mimir_worker) == 3 && length(juju_integration.coordinator_to_worker) == 3
+    error_message = "A zero-unit distributed worker must retain its application and integration."
+  }
+}
+
+run "zero_units" {
+  command = plan
+
+  variables {
+    coordinator_units   = 0
+    s3_integrator_units = 0
+    s3_endpoint         = "https://s3.example.com"
+    s3_access_key       = "access-key"
+    s3_secret_key       = "secret-key"
+    workers = {
+      all = { units = 0 }
+    }
   }
 
   assert {
-    condition     = length(juju_integration.coordinator_to_worker) == 2
-    error_message = "Expected 2 coordinator-to-worker integrations"
+    condition     = length(module.mimir_worker) == 1 && length(juju_integration.coordinator_to_worker) == 1 && output.app_names.mimir_all == "mimir-all"
+    error_message = "A zero-unit worker must retain its application and integration."
+  }
+
+  assert {
+    condition     = length(juju_application.s3_integrator) == 1 && juju_application.s3_integrator[0].units == 0
+    error_message = "A zero-unit S3 integrator must remain in the plan with zero units."
   }
 }

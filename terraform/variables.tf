@@ -75,7 +75,7 @@ variable "s3_endpoint" {
 # -------------- # Workers --------------
 
 variable "workers" {
-  description = "Map of worker roles to deploy. Keys must be one of: all, backend, read, write. When 'all' is used, a single worker with role-all is created."
+  description = "Map of worker roles to deploy. Use either 'all' alone or all three of 'backend', 'read', and 'write'. Each application can be scaled to zero units."
   type = map(object({
     units              = optional(number, 1)
     config             = optional(map(string), {})
@@ -105,8 +105,13 @@ variable "workers" {
   }
 
   validation {
-    condition     = alltrue([for k, v in var.workers : v.units >= 1])
-    error_message = "The number of units for each worker must be greater than or equal to 1."
+    condition     = contains(keys(var.workers), "all") || alltrue([for role in ["backend", "read", "write"] : contains(keys(var.workers), role)])
+    error_message = "Distributed workers must include backend, read, and write."
+  }
+
+  validation {
+    condition     = alltrue([for v in values(var.workers) : v.units >= 0 && floor(v.units) == v.units])
+    error_message = "The number of units for each worker must be a non-negative integer."
   }
 
   validation {
@@ -221,8 +226,8 @@ variable "coordinator_units" {
   type        = number
   default     = 1
   validation {
-    condition     = var.coordinator_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
+    condition     = var.coordinator_units >= 0 && floor(var.coordinator_units) == var.coordinator_units
+    error_message = "The number of units must be a non-negative integer."
   }
 }
 
@@ -231,7 +236,7 @@ variable "s3_integrator_units" {
   type        = number
   default     = 1
   validation {
-    condition     = var.s3_integrator_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
+    condition     = var.s3_integrator_units >= 0 && floor(var.s3_integrator_units) == var.s3_integrator_units
+    error_message = "The number of units must be a non-negative integer."
   }
 }

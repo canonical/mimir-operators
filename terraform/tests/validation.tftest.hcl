@@ -43,16 +43,101 @@ run "all_with_other_roles" {
   }
 }
 
-# --- zero units ---
+# --- incomplete distributed roles ---
 
-run "zero_units" {
+run "missing_backend" {
   command         = plan
   expect_failures = [var.workers]
 
   variables {
     workers = {
-      backend = { units = 0 }
+      read  = {}
+      write = {}
     }
+  }
+}
+
+run "missing_read" {
+  command         = plan
+  expect_failures = [var.workers]
+
+  variables {
+    workers = {
+      backend = {}
+      write   = {}
+    }
+  }
+}
+
+run "missing_write" {
+  command         = plan
+  expect_failures = [var.workers]
+
+  variables {
+    workers = {
+      backend = {}
+      read    = {}
+    }
+  }
+}
+
+# --- unit counts must be non-negative integers ---
+
+run "negative_worker_units" {
+  command         = plan
+  expect_failures = [var.workers]
+
+  variables {
+    workers = {
+      all = { units = -1 }
+    }
+  }
+}
+
+run "fractional_worker_units" {
+  command         = plan
+  expect_failures = [var.workers]
+
+  variables {
+    workers = {
+      all = { units = 1.5 }
+    }
+  }
+}
+
+run "negative_coordinator_units" {
+  command         = plan
+  expect_failures = [var.coordinator_units]
+
+  variables {
+    coordinator_units = -1
+  }
+}
+
+run "fractional_coordinator_units" {
+  command         = plan
+  expect_failures = [var.coordinator_units]
+
+  variables {
+    coordinator_units = 1.5
+  }
+}
+
+run "negative_s3_integrator_units" {
+  command         = plan
+  expect_failures = [var.s3_integrator_units]
+
+  variables {
+    s3_integrator_units = -1
+  }
+}
+
+run "fractional_s3_integrator_units" {
+  command         = plan
+  expect_failures = [var.s3_integrator_units]
+
+  variables {
+    s3_integrator_units = 1.5
   }
 }
 
