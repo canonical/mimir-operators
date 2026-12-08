@@ -75,7 +75,7 @@ variable "s3_endpoint" {
 # -------------- # Workers --------------
 
 variable "workers" {
-  description = "Map of worker roles to deploy. Use either 'all' alone or all three of 'backend', 'read', and 'write'. Each application can be scaled to zero units."
+  description = "Map of worker roles to deploy. Use either 'all' alone or all three of 'backend', 'read', and 'write'. Each application is deployed with at least one unit."
   type = map(object({
     units              = optional(number, 1)
     config             = optional(map(string), {})
@@ -110,8 +110,18 @@ variable "workers" {
   }
 
   validation {
-    condition     = alltrue([for v in values(var.workers) : v.units >= 0 && floor(v.units) == v.units])
-    error_message = "The number of units for each worker must be a non-negative integer."
+    condition     = alltrue([for v in values(var.workers) : v.units >= 1 && floor(v.units) == v.units])
+    error_message = "The number of units for each worker must be a positive integer."
+  }
+
+  validation {
+    condition     = length(distinct([for v in values(var.workers) : v.app_name if v.app_name != null])) == length([for v in values(var.workers) : v.app_name if v.app_name != null])
+    error_message = "Worker app_name overrides must be unique."
+  }
+
+  validation {
+    condition     = alltrue([for v in values(var.workers) : alltrue([for k in keys(v.config) : !startswith(k, "role-")])])
+    error_message = "Worker config must not set role-* options; worker role topology is controlled by var.workers."
   }
 
   validation {
@@ -226,8 +236,8 @@ variable "coordinator_units" {
   type        = number
   default     = 1
   validation {
-    condition     = var.coordinator_units >= 0 && floor(var.coordinator_units) == var.coordinator_units
-    error_message = "The number of units must be a non-negative integer."
+    condition     = var.coordinator_units >= 1 && floor(var.coordinator_units) == var.coordinator_units
+    error_message = "The number of units must be a positive integer."
   }
 }
 
@@ -236,7 +246,7 @@ variable "s3_integrator_units" {
   type        = number
   default     = 1
   validation {
-    condition     = var.s3_integrator_units >= 0 && floor(var.s3_integrator_units) == var.s3_integrator_units
-    error_message = "The number of units must be a non-negative integer."
+    condition     = var.s3_integrator_units >= 1 && floor(var.s3_integrator_units) == var.s3_integrator_units
+    error_message = "The number of units must be a positive integer."
   }
 }

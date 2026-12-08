@@ -19,16 +19,6 @@ EXPECTED_UNITS = {
         'module.mimir_worker["read"].juju_application.mimir_worker': 2,
         'module.mimir_worker["write"].juju_application.mimir_worker': 5,
     },
-    "zero_distributed_worker": {
-        'module.mimir_worker["backend"].juju_application.mimir_worker': 0,
-        'module.mimir_worker["read"].juju_application.mimir_worker': 2,
-        'module.mimir_worker["write"].juju_application.mimir_worker': 1,
-    },
-    "zero_units": {
-        'module.mimir_worker["all"].juju_application.mimir_worker': 0,
-        "module.mimir_coordinator.juju_application.mimir_coordinator": 0,
-        "juju_application.s3_integrator[0]": 0,
-    },
 }
 
 

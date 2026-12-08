@@ -81,7 +81,37 @@ run "missing_write" {
   }
 }
 
-# --- unit counts must be non-negative integers ---
+# --- worker config must not set role-* flags ---
+
+run "role_flag_in_worker_config" {
+  command         = plan
+  expect_failures = [var.workers]
+
+  variables {
+    workers = {
+      backend = { config = { "role-query-scheduler" = "true" } }
+      read    = {}
+      write   = {}
+    }
+  }
+}
+
+# --- worker app_name overrides must be unique ---
+
+run "duplicate_worker_app_name" {
+  command         = plan
+  expect_failures = [var.workers]
+
+  variables {
+    workers = {
+      backend = { app_name = "mimir-worker" }
+      read    = { app_name = "mimir-worker" }
+      write   = {}
+    }
+  }
+}
+
+# --- unit counts must be positive integers ---
 
 run "negative_worker_units" {
   command         = plan

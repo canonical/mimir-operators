@@ -54,7 +54,7 @@ This is a Terraform module facilitating the deployment of Mimir solution, using 
 | <a name="input_s3_secret_key"></a> [s3\_secret\_key](#input\_s3\_secret\_key) | S3 secret-key credential. Set to null (along with s3\_endpoint and s3\_access\_key) to skip deploying the S3 integrator. | `string` | `null` | no |
 | <a name="input_worker_resources"></a> [worker\_resources](#input\_worker\_resources) | The worker application's resources i.e., a resource revision number from CharmHub or a custom OCI image resource | `map(string)` | `{}` | no |
 | <a name="input_worker_revision"></a> [worker\_revision](#input\_worker\_revision) | Revision number of the worker application | `number` | `null` | no |
-| <a name="input_workers"></a> [workers](#input\_workers) | Map of worker roles to deploy. Use either 'all' alone or all three of 'backend', 'read', and 'write'. Each application can be scaled to zero units. | <pre>map(object({<br/>    units              = optional(number, 1)<br/>    config             = optional(map(string), {})<br/>    constraints        = optional(string, "arch=amd64")<br/>    storage_directives = optional(map(string), {})<br/>    app_name           = optional(string)<br/>  }))</pre> | <pre>{<br/>  "backend": {},<br/>  "read": {},<br/>  "write": {}<br/>}</pre> | no |
+| <a name="input_workers"></a> [workers](#input\_workers) | Map of worker roles to deploy. Use either 'all' alone or all three of 'backend', 'read', and 'write'. Each application is deployed with at least one unit. | <pre>map(object({<br/>    units              = optional(number, 1)<br/>    config             = optional(map(string), {})<br/>    constraints        = optional(string, "arch=amd64")<br/>    storage_directives = optional(map(string), {})<br/>    app_name           = optional(string)<br/>  }))</pre> | <pre>{<br/>  "backend": {},<br/>  "read": {},<br/>  "write": {}<br/>}</pre> | no |
 
 ## Outputs
 
@@ -126,7 +126,7 @@ module "mimir" {
 ```
 
 > [!NOTE]
-> Use either `all` alone or all three distributed roles (`backend`, `read`, and `write`). A worker, coordinator, or S3 integrator may be configured with zero units, but its role is unavailable until it is scaled up.
+> Use either `all` alone or all three distributed roles (`backend`, `read`, and `write`). Each application is deployed with at least one unit.
 
 ### External storage backend (no S3 integrator)
 
