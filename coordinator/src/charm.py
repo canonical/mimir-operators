@@ -182,7 +182,9 @@ class MimirCoordinatorK8SOperatorCharm(ops.CharmBase):
 
         self.remote_write_provider = PrometheusRemoteWriteProvider(
             charm=self,
-            server_url_func=lambda: MimirCoordinatorK8SOperatorCharm.most_external_url.fget(self),  # type: ignore
+            # Publish the app-level URL rather than this unit's FQDN, so that senders see a
+            # single endpoint and kube-proxy load balances the pushes across all units.
+            server_url_func=lambda: self.external_url or self._service_url,
             endpoint_path="/api/v1/push",
         )
 
@@ -335,10 +337,23 @@ class MimirCoordinatorK8SOperatorCharm(ops.CharmBase):
         """Return the mesh policies specific to Mimir."""
         return [
             # Allow access to mimir API port for charms related over the receive-remote-write relation.
-            # This is a unit policy as mimir's unit address is published for receiving metrics.
+            # Kept for unit-addressed access; note that senders push to the coordinator via the
+            # ClusterIP Service (see _service_url), which requires the L7 AppPolicy below.
             UnitPolicy(
                 relation="receive-remote-write",
                 ports=[NGINX_PORT],
+            ),
+            # Senders push to mimir via the ClusterIP Service (see _service_url), so an
+            # L7 AppPolicy (targetRefs: Service) is required in addition to the UnitPolicy above.
+            AppPolicy(
+                relation="receive-remote-write",
+                endpoints=[
+                    Endpoint(
+                        ports=[NGINX_PORT],
+                        methods=[Method.post],
+                        paths=["*"],  # allow all paths for now; tighten later
+                    )
+                ],
             ),
             # Allow access to the mimir API port for charms related over the grafana-source relation.
             # This is a unit policy as mimir's unit address is published for querying metrics.
