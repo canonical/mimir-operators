@@ -130,8 +130,6 @@ module "mimir" {
 
 ### External storage backend (no S3 integrator)
 
-See the [storage smoke tests](examples/storage/README.md) for MicroCeph, in-model SeaweedFS, and a same-controller SeaweedFS offer.
-
 When using an external storage backend (e.g. SeaweedFS), omit the `s3_*` variables. The module will not deploy the S3 integrator, and you are responsible for integrating your storage with the coordinator's `s3` endpoint:
 
 ```hcl
