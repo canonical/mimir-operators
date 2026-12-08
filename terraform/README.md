@@ -145,13 +145,16 @@ module "mimir" {
   }
 }
 
-# Wire external storage to the coordinator
+# Wire external storage to the coordinator.
+# Deploy your storage separately (for example SeaweedFS from
+# github.com/sed-i/seaweedfs-k8s-operator), then integrate its s3-credentials
+# endpoint with the coordinator:
 resource "juju_integration" "seaweedfs_mimir" {
   model_uuid = juju_model.cos.uuid
 
   application {
-    name     = module.seaweedfs.app_name
-    endpoint = module.seaweedfs.endpoints.s3_credentials
+    name     = "seaweedfs" # name of your external storage application
+    endpoint = "s3-credentials"
   }
 
   application {
