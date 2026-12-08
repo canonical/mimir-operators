@@ -130,7 +130,9 @@ module "mimir" {
 
 ### External storage backend (no S3 integrator)
 
-When using an external storage backend (e.g. SeaweedFS), omit the `s3_*` variables. The module will not deploy the S3 integrator, and you are responsible for integrating your storage with the coordinator's `s3` endpoint:
+To use an external S3 provider, leave `s3_endpoint`, `s3_access_key`, and `s3_secret_key` unset. The module skips the S3 integrator. Deploy your provider separately, then integrate it with the Mimir coordinator's `s3` endpoint.
+
+With Terraform, add a `juju_integration` for a provider in the same model. This example uses [SeaweedFS](https://github.com/sed-i/seaweedfs-k8s-operator) as a test provider:
 
 ```hcl
 module "mimir" {
@@ -145,10 +147,7 @@ module "mimir" {
   }
 }
 
-# Wire external storage to the coordinator.
-# Deploy your storage separately (for example SeaweedFS from
-# github.com/sed-i/seaweedfs-k8s-operator), then integrate its s3-credentials
-# endpoint with the coordinator:
+# Integrate the test provider's s3-credentials endpoint with the coordinator:
 resource "juju_integration" "seaweedfs_mimir" {
   model_uuid = juju_model.cos.uuid
 
@@ -163,3 +162,10 @@ resource "juju_integration" "seaweedfs_mimir" {
   }
 }
 ```
+
+You can also integrate an existing application with Juju after deploying the module:
+
+1. Ensure the storage and Mimir applications are available in the same model.
+2. Integrate storage's `s3-credentials` endpoint with the coordinator's `s3` endpoint.
+
+For storage in another model on the same controller, first consume the offer in the Mimir model, then integrate the consumed application's `s3-credentials` endpoint with the coordinator's `s3` endpoint. Verify the relation in `juju status --relations`.

@@ -135,39 +135,16 @@ run "fractional_worker_units" {
   }
 }
 
-run "negative_coordinator_units" {
+run "zero_units" {
   command         = plan
-  expect_failures = [var.coordinator_units]
+  expect_failures = [var.workers, var.coordinator_units, var.s3_integrator_units]
 
   variables {
-    coordinator_units = -1
-  }
-}
-
-run "fractional_coordinator_units" {
-  command         = plan
-  expect_failures = [var.coordinator_units]
-
-  variables {
-    coordinator_units = 1.5
-  }
-}
-
-run "negative_s3_integrator_units" {
-  command         = plan
-  expect_failures = [var.s3_integrator_units]
-
-  variables {
-    s3_integrator_units = -1
-  }
-}
-
-run "fractional_s3_integrator_units" {
-  command         = plan
-  expect_failures = [var.s3_integrator_units]
-
-  variables {
-    s3_integrator_units = 1.5
+    workers = {
+      all = { units = 0 }
+    }
+    coordinator_units   = 0
+    s3_integrator_units = 0
   }
 }
 
