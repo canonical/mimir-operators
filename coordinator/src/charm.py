@@ -340,8 +340,7 @@ class MimirCoordinatorK8SOperatorCharm(ops.CharmBase):
                 relation="receive-remote-write",
                 ports=[NGINX_PORT],
             ),
-            # Senders push to mimir via the ClusterIP Service (see _service_url), so an
-            # L7 AppPolicy (targetRefs: Service) is required in addition to the UnitPolicy above.
+            # Senders push to mimir via the ClusterIP Service (see _service_url).
             AppPolicy(
                 relation="receive-remote-write",
                 endpoints=[
