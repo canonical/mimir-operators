@@ -182,8 +182,6 @@ class MimirCoordinatorK8SOperatorCharm(ops.CharmBase):
 
         self.remote_write_provider = PrometheusRemoteWriteProvider(
             charm=self,
-            # Publish the app-level URL rather than this unit's FQDN, so that senders see a
-            # single endpoint and kube-proxy load balances the pushes across all units.
             server_url_func=lambda: self.external_url or self._service_url,
             endpoint_path="/api/v1/push",
         )
