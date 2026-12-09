@@ -335,8 +335,7 @@ class MimirCoordinatorK8SOperatorCharm(ops.CharmBase):
         """Return the mesh policies specific to Mimir."""
         return [
             # Allow access to mimir API port for charms related over the receive-remote-write relation.
-            # Kept for unit-addressed access; note that senders push to the coordinator via the
-            # ClusterIP Service (see _service_url), which requires the L7 AppPolicy below.
+            # This is a unit policy as mimir's unit address is published for receiving metrics.
             UnitPolicy(
                 relation="receive-remote-write",
                 ports=[NGINX_PORT],
