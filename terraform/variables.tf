@@ -46,39 +46,92 @@ variable "s3_bucket" {
 }
 
 variable "s3_access_key" {
-  description = "S3 access-key credential"
+  description = "S3 access-key credential. Set to null (along with s3_endpoint and s3_secret_key) to skip deploying the S3 integrator."
   type        = string
+  default     = null
 }
 
 variable "s3_secret_key" {
-  description = "S3 secret-key credential"
+  description = "S3 secret-key credential. Set to null (along with s3_endpoint and s3_access_key) to skip deploying the S3 integrator."
   type        = string
   sensitive   = true
+  default     = null
 }
 
 variable "s3_endpoint" {
-  description = "S3 endpoint"
+  description = "S3 endpoint. When null, the S3 integrator is not deployed and the caller must handle storage integration externally."
   type        = string
+  default     = null
+
+  validation {
+    condition = (
+      (var.s3_endpoint == null && var.s3_access_key == null && var.s3_secret_key == null) ||
+      (var.s3_endpoint != null && var.s3_access_key != null && var.s3_secret_key != null)
+    )
+    error_message = "s3_endpoint, s3_access_key, and s3_secret_key must all be set or all be null."
+  }
 }
 
-# -------------- # App Names --------------
+# -------------- # Workers --------------
 
-variable "read_name" {
-  description = "Name of the Mimir read (meta role) app"
-  type        = string
-  default     = "mimir-read"
-}
+variable "workers" {
+  description = "Map of worker roles to deploy. Use either 'all' alone or all three of 'backend', 'read', and 'write'. Each application is deployed with at least one unit."
+  type = map(object({
+    units              = optional(number, 1)
+    config             = optional(map(string), {})
+    constraints        = optional(string, "arch=amd64")
+    storage_directives = optional(map(string), {})
+    app_name           = optional(string)
+  }))
+  default = {
+    backend = {}
+    read    = {}
+    write   = {}
+  }
 
-variable "write_name" {
-  description = "Name of the Mimir write (meta role) app"
-  type        = string
-  default     = "mimir-write"
-}
+  validation {
+    condition     = length(var.workers) >= 1
+    error_message = "At least one worker role must be specified."
+  }
 
-variable "backend_name" {
-  description = "Name of the Mimir backend (meta role) app"
-  type        = string
-  default     = "mimir-backend"
+  validation {
+    condition     = alltrue([for k in keys(var.workers) : contains(["all", "backend", "read", "write"], k)])
+    error_message = "Worker keys must be one of: all, backend, read, write."
+  }
+
+  validation {
+    condition     = !(contains(keys(var.workers), "all") && length(var.workers) > 1)
+    error_message = "When using role 'all', no other worker roles may be specified."
+  }
+
+  validation {
+    condition     = contains(keys(var.workers), "all") || alltrue([for role in ["backend", "read", "write"] : contains(keys(var.workers), role)])
+    error_message = "Distributed workers must include backend, read, and write."
+  }
+
+  validation {
+    condition     = alltrue([for v in values(var.workers) : v.units >= 1 && floor(v.units) == v.units])
+    error_message = "The number of units for each worker must be a positive integer."
+  }
+
+  validation {
+    condition = length(distinct(concat(
+      ["mimir"],
+      [for role, worker in var.workers : coalesce(worker.app_name, "mimir-${role}")],
+      var.s3_endpoint == null ? [] : [var.s3_integrator_name]
+    ))) == length(var.workers) + (var.s3_endpoint == null ? 1 : 2)
+    error_message = "Application names must be unique across the coordinator, workers, and S3 integrator (when deployed), including default worker names."
+  }
+
+  validation {
+    condition     = alltrue([for v in values(var.workers) : alltrue([for k in keys(v.config) : !startswith(k, "role-")])])
+    error_message = "Worker config must not set role-* options; worker role topology is controlled by var.workers."
+  }
+
+  validation {
+    condition     = !(var.anti_affinity && anytrue([for k, v in var.workers : v.constraints != "arch=amd64"]))
+    error_message = "Setting both custom worker constraints and anti-affinity to true is not allowed."
+  }
 }
 
 variable "s3_integrator_name" {
@@ -91,24 +144,6 @@ variable "s3_integrator_name" {
 
 variable "coordinator_config" {
   description = "Map of the coordinator configuration options"
-  type        = map(string)
-  default     = {}
-}
-
-variable "backend_config" {
-  description = "Map of the backend worker configuration options"
-  type        = map(string)
-  default     = {}
-}
-
-variable "read_config" {
-  description = "Map of the read worker configuration options"
-  type        = map(string)
-  default     = {}
-}
-
-variable "write_config" {
-  description = "Map of the write worker configuration options"
   type        = map(string)
   default     = {}
 }
@@ -135,17 +170,6 @@ variable "coordinator_constraints" {
 
   validation {
     condition     = !(var.anti_affinity && var.coordinator_constraints != "arch=amd64")
-    error_message = "Setting both custom charm constraints and anti-affinity to true is not allowed."
-  }
-}
-
-variable "worker_constraints" {
-  description = "String listing constraints for the worker application"
-  type        = string
-  default     = "arch=amd64"
-
-  validation {
-    condition     = !(var.anti_affinity && var.worker_constraints != "arch=amd64")
     error_message = "Setting both custom charm constraints and anti-affinity to true is not allowed."
   }
 }
@@ -203,24 +227,6 @@ variable "coordinator_storage_directives" {
   default     = {}
 }
 
-variable "backend_worker_storage_directives" {
-  description = "Map of storage used by the backend worker application, which defaults to 1 GB, allocated by Juju"
-  type        = map(string)
-  default     = {}
-}
-
-variable "read_worker_storage_directives" {
-  description = "Map of storage used by the read worker application, which defaults to 1 GB, allocated by Juju"
-  type        = map(string)
-  default     = {}
-}
-
-variable "write_worker_storage_directives" {
-  description = "Map of storage used by the write worker application, which defaults to 1 GB, allocated by Juju"
-  type        = map(string)
-  default     = {}
-}
-
 variable "s3_integrator_storage_directives" {
   description = "Map of storage used by the s3-integrator application, which defaults to 1 GB, allocated by Juju"
   type        = map(string)
@@ -229,43 +235,13 @@ variable "s3_integrator_storage_directives" {
 
 # -------------- # Units Per App --------------
 
-variable "read_units" {
-  description = "Number of Mimir worker units with the read meta role"
-  type        = number
-  default     = 1
-  validation {
-    condition     = var.read_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
-  }
-}
-
-variable "write_units" {
-  description = "Number of Mimir worker units with the write meta role"
-  type        = number
-  default     = 1
-  validation {
-    condition     = var.write_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
-  }
-}
-
-variable "backend_units" {
-  description = "Number of Mimir worker units with the backend meta role"
-  type        = number
-  default     = 1
-  validation {
-    condition     = var.backend_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
-  }
-}
-
 variable "coordinator_units" {
   description = "Number of Mimir coordinator units"
   type        = number
   default     = 1
   validation {
-    condition     = var.coordinator_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
+    condition     = var.coordinator_units >= 1 && floor(var.coordinator_units) == var.coordinator_units
+    error_message = "The number of units must be a positive integer."
   }
 }
 
@@ -274,7 +250,7 @@ variable "s3_integrator_units" {
   type        = number
   default     = 1
   validation {
-    condition     = var.s3_integrator_units >= 1
-    error_message = "The number of units must be greater than or equal to 1."
+    condition     = var.s3_integrator_units >= 1 && floor(var.s3_integrator_units) == var.s3_integrator_units
+    error_message = "The number of units must be a positive integer."
   }
 }
