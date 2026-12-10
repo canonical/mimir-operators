@@ -21,6 +21,8 @@ import ops
 import yaml
 from charmlibs.interfaces.service_mesh import (
     AppPolicy,
+    Endpoint,
+    Method,
     UnitPolicy,
 )
 from charmlibs.nginx_k8s import NginxConfig, TLSConfigManager
