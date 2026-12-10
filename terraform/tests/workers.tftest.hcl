@@ -33,7 +33,10 @@ run "monolithic_mode" {
 
   variables {
     workers = {
-      all = {}
+      all = {
+        config             = { "log-level" = "debug" }
+        storage_directives = { "data" = "20G" }
+      }
     }
   }
 
@@ -55,6 +58,19 @@ run "monolithic_mode" {
   assert {
     condition     = output.app_names.mimir_all == "mimir-all"
     error_message = "Expected mimir_all in app_names output"
+  }
+
+  assert {
+    condition = module.mimir_worker["all"].config == tomap({
+      "role-all"  = "true"
+      "log-level" = "debug"
+    })
+    error_message = "Expected the monolithic application to enable role-all and apply the supplied config"
+  }
+
+  assert {
+    condition     = module.mimir_worker["all"].storage_directives == tomap({ "data" = "20G" })
+    error_message = "Expected the monolithic application to apply the supplied storage directives"
   }
 }
 

@@ -111,6 +111,44 @@ run "duplicate_worker_app_name" {
   }
 }
 
+run "worker_app_name_collides_with_default" {
+  command         = plan
+  expect_failures = [var.workers]
+
+  variables {
+    workers = {
+      backend = { app_name = "mimir-read" }
+      read    = {}
+      write   = {}
+    }
+  }
+}
+
+run "worker_app_name_collides_with_coordinator" {
+  command         = plan
+  expect_failures = [var.workers]
+
+  variables {
+    workers = {
+      all = { app_name = "mimir" }
+    }
+  }
+}
+
+run "worker_app_name_collides_with_s3_integrator" {
+  command         = plan
+  expect_failures = [var.workers]
+
+  variables {
+    s3_endpoint   = "https://s3.example.com"
+    s3_access_key = "access-key"
+    s3_secret_key = "secret-key"
+    workers = {
+      all = { app_name = "mimir-s3-integrator" }
+    }
+  }
+}
+
 # --- unit counts must be positive integers ---
 
 run "negative_worker_units" {

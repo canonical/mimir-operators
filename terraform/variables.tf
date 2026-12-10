@@ -115,8 +115,12 @@ variable "workers" {
   }
 
   validation {
-    condition     = length(distinct([for v in values(var.workers) : v.app_name if v.app_name != null])) == length([for v in values(var.workers) : v.app_name if v.app_name != null])
-    error_message = "Worker app_name overrides must be unique."
+    condition = length(distinct(concat(
+      ["mimir"],
+      [for role, worker in var.workers : coalesce(worker.app_name, "mimir-${role}")],
+      var.s3_endpoint == null ? [] : [var.s3_integrator_name]
+    ))) == length(var.workers) + (var.s3_endpoint == null ? 1 : 2)
+    error_message = "Application names must be unique across the coordinator, workers, and S3 integrator (when deployed), including default worker names."
   }
 
   validation {
