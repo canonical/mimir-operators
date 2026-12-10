@@ -21,6 +21,8 @@ import ops
 import yaml
 from charmlibs.interfaces.service_mesh import (
     AppPolicy,
+    Endpoint,
+    Method,
     UnitPolicy,
 )
 from charmlibs.nginx_k8s import NginxConfig, TLSConfigManager
@@ -159,7 +161,7 @@ class MimirCoordinatorK8SOperatorCharm(ops.CharmBase):
 
         self.remote_write_provider = PrometheusRemoteWriteProvider(
             charm=self,
-            server_url_func=lambda: MimirCoordinatorK8SOperatorCharm.most_external_url.fget(self),  # type: ignore
+            server_url_func=lambda: self.external_url or self._service_url,
             endpoint_path="/api/v1/push",
         )
 
@@ -312,7 +314,19 @@ class MimirCoordinatorK8SOperatorCharm(ops.CharmBase):
                 relation="receive-remote-write",
                 ports=[NGINX_PORT, NGINX_TLS_PORT],
             ),
-            # Allow access to mimir API ports for charms related over the grafana-source relation.
+
+            # Senders push to mimir via the ClusterIP Service (see _service_url).
+            AppPolicy(
+                relation="receive-remote-write",
+                endpoints=[
+                    Endpoint(
+                        ports=[NGINX_PORT],
+                        methods=[Method.post],
+                        paths=["*"],  # allow all paths for now; tighten later
+                    )
+                ],
+            ),
+            # Allow access to the mimir API port for charms related over the grafana-source relation.
             # This is a unit policy as mimir's unit address is published for querying metrics.
             UnitPolicy(
                 relation="grafana-source",
