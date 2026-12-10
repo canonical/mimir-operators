@@ -34,7 +34,8 @@ run "monolithic_mode" {
   variables {
     workers = {
       all = {
-        config             = { "log-level" = "debug" }
+        # The mock provider does not validate charm options; Mimir currently exposes only role options.
+        config             = { "test-option" = "test-value" }
         storage_directives = { "data" = "20G" }
       }
     }
@@ -62,8 +63,8 @@ run "monolithic_mode" {
 
   assert {
     condition = module.mimir_worker["all"].config == tomap({
-      "role-all"  = "true"
-      "log-level" = "debug"
+      "role-all"    = "true"
+      "test-option" = "test-value"
     })
     error_message = "Expected the monolithic application to enable role-all and apply the supplied config"
   }
