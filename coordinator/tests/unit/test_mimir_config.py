@@ -205,7 +205,8 @@ def test_get_grpc_addresses_returns_sorted_addresses(mimir_config, coordinator):
             {"query-scheduler": ["http://scheduler.host:8080"]},
             {"scheduler_address": "scheduler.host:9095"},
         ),
-        # Multiple schedulers: only first address used (Mimir expects single host:port)
+        # Multiple schedulers without pod FQDNs (no headless Service): only first address used
+        # (Mimir expects single host:port)
         (
             {"query-scheduler": ["http://sched.0:8080", "http://sched.1:8080"]},
             {"scheduler_address": "sched.0:9095"},
@@ -214,10 +215,15 @@ def test_get_grpc_addresses_returns_sorted_addresses(mimir_config, coordinator):
         ({}, {}),
         # Only query-frontend present, no scheduler: empty config (frontend section doesn't need self-reference)
         ({"query-frontend": ["http://frontend.host:8080"]}, {}),
-        # Plain hostname (no scheme/port) as returned by real deployments
+        # Pod FQDN (no scheme/port) as returned by real deployments: the app's headless Service is used
         (
             {"query-scheduler": ["sched-0.sched-endpoints.model.svc.cluster.local"]},
-            {"scheduler_address": "sched-0.sched-endpoints.model.svc.cluster.local:9095"},
+            {"scheduler_address": "sched-endpoints.model.svc.cluster.local:9095"},
+        ),
+        # Kubernetes FQDN that isn't a pod's (no headless Service to derive): used as is
+        (
+            {"query-scheduler": ["sched.model.svc.cluster.local"]},
+            {"scheduler_address": "sched.model.svc.cluster.local:9095"},
         ),
     ],
 )
@@ -250,23 +256,24 @@ def test_build_frontend_config(mimir_config, coordinator, addresses_by_role, exp
         ),
         # Neither: empty config
         ({}, {}),
-        # Multiple frontends (no scheduler): only first address used (Mimir expects single host:port)
+        # Multiple frontends without pod FQDNs (no scheduler, no headless Service): only first
+        # address used (Mimir expects single host:port)
         (
             {"query-frontend": ["http://fe.0:8080", "http://fe.1:8080"]},
             {"frontend_address": "fe.0:9095"},
         ),
-        # Plain hostnames (no scheme/port) as returned by real deployments
+        # Pod FQDN (no scheme/port) as returned by real deployments: the app's headless Service is used
         (
             {"query-frontend": ["fe-0.fe-endpoints.model.svc.cluster.local"]},
-            {"frontend_address": "fe-0.fe-endpoints.model.svc.cluster.local:9095"},
+            {"frontend_address": "fe-endpoints.model.svc.cluster.local:9095"},
         ),
-        # Plain hostname with scheduler
+        # Pod FQDNs with scheduler: the scheduler app's headless Service is used
         (
             {
                 "query-scheduler": ["sched-0.sched-endpoints.model.svc.cluster.local"],
                 "query-frontend": ["fe-0.fe-endpoints.model.svc.cluster.local"],
             },
-            {"scheduler_address": "sched-0.sched-endpoints.model.svc.cluster.local:9095"},
+            {"scheduler_address": "sched-endpoints.model.svc.cluster.local:9095"},
         ),
     ],
 )
