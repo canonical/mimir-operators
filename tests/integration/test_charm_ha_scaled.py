@@ -16,6 +16,7 @@ from helpers import (
     get_mimir_rules_from_grafana,
     get_prometheus_targets_from_client_localhost,
     get_traefik_proxied_endpoints,
+    get_worker_metric,
     push_and_verify_exemplars,
     query_mimir_from_client_localhost,
 )
@@ -112,6 +113,24 @@ def test_scale_workers(juju: jubilant.Juju):
         lambda s: jubilant.all_active(s, "worker-read", "worker-write", "worker-backend"),
         timeout=1000,
     )
+
+
+@retry(wait=wait_fixed(20), stop=stop_after_attempt(10))
+def test_every_query_scheduler_is_used(juju: jubilant.Juju):
+    """Check that query-frontends and queriers connect to every query-scheduler.
+
+    Any query-scheduler they don't discover sits idle, as in
+    https://github.com/canonical/mimir-operators/issues/511.
+    """
+    units = juju.status().apps["worker-backend"].units
+    assert len(units) == 3
+    for unit_name, unit in units.items():
+        for metric in (
+            "cortex_query_scheduler_connected_frontend_clients",
+            "cortex_query_scheduler_connected_querier_clients",
+        ):
+            value = get_worker_metric(unit.address, metric)
+            assert value > 0, f"{metric} is {value} on {unit_name}"
 
 
 @retry(wait=wait_fixed(10), stop=stop_after_attempt(6))
