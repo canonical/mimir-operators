@@ -231,29 +231,74 @@ class MimirConfig:
                 grpc_addresses.append(f"{hostname}:{MIMIR_GRPC_LISTEN_PORT}")
         return sorted(grpc_addresses)
 
+    @staticmethod
+    def _headless_service_address(unit_address: str) -> Optional[str]:
+        """Return the address of the headless Service in front of a unit, if any.
+
+        Juju governs each app's StatefulSet with the headless Service `<app>-endpoints`, so a
+        unit's address is `<pod>.<app>-endpoints.<namespace>.svc.<cluster-domain>:<port>`.
+        Dropping the pod label leaves the Service, whose name resolves to every pod of the app.
+        """
+        labels = unit_address.split(".")
+        if len(labels) > 4 and labels[3] == "svc":
+            return ".".join(labels[1:])
+        return None
+
+    def _get_grpc_discovery_address(self, cluster: ClusterProvider, role: str) -> Optional[str]:
+        """Return a single gRPC address (host:port) resolving to every unit serving `role`.
+
+        Query-frontends and queriers resolve the host periodically and connect to each returned
+        IP, and the queries enqueued in a query-scheduler (or query-frontend) hang unless some
+        querier is connected to it. Hence the app's headless Service: a unit FQDN resolves to a
+        single pod, and the app's ClusterIP Service to a single virtual IP, so kube-proxy would
+        pin each long-lived gRPC connection to one random pod.
+        See https://github.com/canonical/mimir-operators/issues/511.
+        """
+        unit_addresses = self._get_grpc_addresses(cluster, role)
+        if not unit_addresses:
+            return None
+
+        service_addresses = sorted(
+            {
+                service_address
+                for unit_address in unit_addresses
+                if (service_address := self._headless_service_address(unit_address))
+            }
+        )
+        if not service_addresses:
+            # Not pod FQDNs, so there is no headless Service to use.
+            return unit_addresses[0]
+
+        if len(service_addresses) > 1:
+            logger.warning(
+                "Role %s is served by multiple worker apps, but Mimir takes a single address: "
+                "using %s, so the units behind %s won't be discovered.",
+                role,
+                service_addresses[0],
+                ", ".join(service_addresses[1:]),
+            )
+        return service_addresses[0]
+
     # scheduler_address:
     # Address of the query-scheduler component, in host:port format.
     # The host should resolve to all query-scheduler instances (single address, not a list).
     # When set, the query-frontend registers with the scheduler and
     # queriers pull queries from it instead of connecting directly.
     def _build_frontend_config(self, cluster: ClusterProvider) -> Dict[str, Any]:
-        scheduler_addrs = self._get_grpc_addresses(cluster, "query-scheduler")
-        if scheduler_addrs:
-            return {"scheduler_address": scheduler_addrs[0]}
+        if scheduler_address := self._get_grpc_discovery_address(cluster, "query-scheduler"):
+            return {"scheduler_address": scheduler_address}
         return {}
 
     # frontend_address / scheduler_address:
     # Configures queriers to connect to query-frontends (or query-schedulers).
     # Prefers query-scheduler when available.
-    # Both fields expect a single host:port address.
+    # Both fields expect a single host:port address, whose host resolves to all instances.
     def _build_frontend_worker_config(self, cluster: ClusterProvider) -> Dict[str, Any]:
-        scheduler_addrs = self._get_grpc_addresses(cluster, "query-scheduler")
-        if scheduler_addrs:
-            return {"scheduler_address": scheduler_addrs[0]}
+        if scheduler_address := self._get_grpc_discovery_address(cluster, "query-scheduler"):
+            return {"scheduler_address": scheduler_address}
 
-        frontend_addrs = self._get_grpc_addresses(cluster, "query-frontend")
-        if frontend_addrs:
-            return {"frontend_address": frontend_addrs[0]}
+        if frontend_address := self._get_grpc_discovery_address(cluster, "query-frontend"):
+            return {"frontend_address": frontend_address}
 
         return {}
 
