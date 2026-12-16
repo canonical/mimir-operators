@@ -3,8 +3,8 @@ groups:
     rules:
       - alert: HighLogVolume
         expr: |
-          count_over_time(({%%juju_topology%%})[30s]) > 100
+          sum(count_over_time(({%%juju_topology%%})[2h])) > 2 * sum(count_over_time(({%%juju_topology%%})[2h] offset 2h)) and sum(count_over_time(({%%juju_topology%%})[2h])) > 7200
         labels:
             severity: high
         annotations:
-            summary: Log rate is too high!
+            summary: Log rate has doubled compared to two hours ago!
