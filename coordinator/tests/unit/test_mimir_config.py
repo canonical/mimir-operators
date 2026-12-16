@@ -1,3 +1,4 @@
+import logging
 import unittest
 from unittest.mock import MagicMock
 
@@ -205,7 +206,8 @@ def test_get_grpc_addresses_returns_sorted_addresses(mimir_config, coordinator):
             {"query-scheduler": ["http://scheduler.host:8080"]},
             {"scheduler_address": "scheduler.host:9095"},
         ),
-        # Multiple schedulers: only first address used (Mimir expects single host:port)
+        # Multiple schedulers without pod FQDNs (no headless Service): only first address used
+        # (Mimir expects single host:port)
         (
             {"query-scheduler": ["http://sched.0:8080", "http://sched.1:8080"]},
             {"scheduler_address": "sched.0:9095"},
@@ -214,10 +216,30 @@ def test_get_grpc_addresses_returns_sorted_addresses(mimir_config, coordinator):
         ({}, {}),
         # Only query-frontend present, no scheduler: empty config (frontend section doesn't need self-reference)
         ({"query-frontend": ["http://frontend.host:8080"]}, {}),
-        # Plain hostname (no scheme/port) as returned by real deployments
+        # Pod FQDN (no scheme/port) as returned by real deployments: the app's headless Service is used
         (
             {"query-scheduler": ["sched-0.sched-endpoints.model.svc.cluster.local"]},
-            {"scheduler_address": "sched-0.sched-endpoints.model.svc.cluster.local:9095"},
+            {"scheduler_address": "sched-endpoints.model.svc.cluster.local:9095"},
+        ),
+        # Several units of the same app: a single address, resolving to all of them
+        (
+            {
+                "query-scheduler": [
+                    "sched-1.sched-endpoints.model.svc.cluster.local",
+                    "sched-0.sched-endpoints.model.svc.cluster.local",
+                ]
+            },
+            {"scheduler_address": "sched-endpoints.model.svc.cluster.local:9095"},
+        ),
+        # Custom cluster domain: kept in the headless Service address
+        (
+            {"query-scheduler": ["sched-0.sched-endpoints.model.svc.k8s.example.com"]},
+            {"scheduler_address": "sched-endpoints.model.svc.k8s.example.com:9095"},
+        ),
+        # Kubernetes FQDN that isn't a pod's (no headless Service to derive): used as is
+        (
+            {"query-scheduler": ["sched.model.svc.cluster.local"]},
+            {"scheduler_address": "sched.model.svc.cluster.local:9095"},
         ),
     ],
 )
@@ -225,6 +247,29 @@ def test_build_frontend_config(mimir_config, coordinator, addresses_by_role, exp
     coordinator.cluster.gather_addresses_by_role.return_value = addresses_by_role
     frontend_config = mimir_config._build_frontend_config(coordinator.cluster)
     assert frontend_config == expected_config
+
+
+def test_build_frontend_config_warns_when_role_spans_multiple_apps(
+    mimir_config, coordinator, caplog
+):
+    # GIVEN query-scheduler units from two worker apps
+    coordinator.cluster.gather_addresses_by_role.return_value = {
+        "query-scheduler": [
+            "sched-b-0.sched-b-endpoints.model.svc.cluster.local",
+            "sched-a-0.sched-a-endpoints.model.svc.cluster.local",
+        ]
+    }
+
+    # WHEN we build the frontend config
+    with caplog.at_level(logging.WARNING):
+        frontend_config = mimir_config._build_frontend_config(coordinator.cluster)
+
+    # THEN no single headless Service covers both apps, so the first one is used...
+    assert frontend_config == {
+        "scheduler_address": "sched-a-endpoints.model.svc.cluster.local:9095"
+    }
+    # ...and the limitation isn't silent
+    assert "sched-b-endpoints.model.svc.cluster.local:9095" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -250,23 +295,34 @@ def test_build_frontend_config(mimir_config, coordinator, addresses_by_role, exp
         ),
         # Neither: empty config
         ({}, {}),
-        # Multiple frontends (no scheduler): only first address used (Mimir expects single host:port)
+        # Multiple frontends without pod FQDNs (no scheduler, no headless Service): only first
+        # address used (Mimir expects single host:port)
         (
             {"query-frontend": ["http://fe.0:8080", "http://fe.1:8080"]},
             {"frontend_address": "fe.0:9095"},
         ),
-        # Plain hostnames (no scheme/port) as returned by real deployments
+        # Pod FQDN (no scheme/port) as returned by real deployments: the app's headless Service is used
         (
             {"query-frontend": ["fe-0.fe-endpoints.model.svc.cluster.local"]},
-            {"frontend_address": "fe-0.fe-endpoints.model.svc.cluster.local:9095"},
+            {"frontend_address": "fe-endpoints.model.svc.cluster.local:9095"},
         ),
-        # Plain hostname with scheduler
+        # Several units of the same app (no scheduler): a single address, resolving to all of them
+        (
+            {
+                "query-frontend": [
+                    "fe-1.fe-endpoints.model.svc.cluster.local",
+                    "fe-0.fe-endpoints.model.svc.cluster.local",
+                ]
+            },
+            {"frontend_address": "fe-endpoints.model.svc.cluster.local:9095"},
+        ),
+        # Pod FQDNs with scheduler: the scheduler app's headless Service is used
         (
             {
                 "query-scheduler": ["sched-0.sched-endpoints.model.svc.cluster.local"],
                 "query-frontend": ["fe-0.fe-endpoints.model.svc.cluster.local"],
             },
-            {"scheduler_address": "sched-0.sched-endpoints.model.svc.cluster.local:9095"},
+            {"scheduler_address": "sched-endpoints.model.svc.cluster.local:9095"},
         ),
     ],
 )

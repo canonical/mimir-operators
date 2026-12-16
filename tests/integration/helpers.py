@@ -186,6 +186,22 @@ def query_mimir_from_client_pod(
     return response_json["data"]["result"]
 
 
+def get_worker_metric(address: str, metric_name: str) -> float:
+    """Get a metric exposed by a Mimir worker unit, from the test host machine.
+
+    If the metric has labels, the values of all its series are added up.
+    """
+    response = requests.get(f"http://{address}:8080/metrics")
+    assert response.status_code == 200
+    values = [
+        float(line.split()[-1])
+        for line in response.text.splitlines()
+        if line.startswith((f"{metric_name} ", f"{metric_name}{{"))
+    ]
+    assert values, f"{metric_name} not found in the metrics of {address}"
+    return sum(values)
+
+
 def get_traefik_proxied_endpoints(
     juju: jubilant.Juju, traefik_app: str = "traefik"
 ) -> dict[str, Any]:
